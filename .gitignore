@@ -23,3 +23,6 @@ service-account.json
 *-firebase-adminsdk-*.json
 *.jks
 *.keystore
+
+# Credenciales Wi-Fi locales del prototipo
+/hardware/estanque_esp32/wifi_secrets.h
