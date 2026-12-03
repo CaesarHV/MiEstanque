@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="140dp"
+    android:viewportWidth="120"
+    android:viewportHeight="140">
+
+    <!-- Tapa del estanque -->
+    <path
+        android:pathData="M55,18 L55,8 L95,8 L95,18"
+        android:strokeColor="#405762"
+        android:strokeWidth="7"
+        android:strokeLineJoin="round" />
+
+    <!-- Agua -->
+    <path
+        android:fillColor="#1BA1B8"
+        android:pathData="M35,76 L115,76 L115,112
+            Q115,134 93,134 L57,134
+            Q35,134 35,112 Z" />
+
+    <!-- Contorno del estanque -->
+    <path
+        android:pathData="M57,18 L93,18
+            Q115,18 115,40 L115,112
+            Q115,134 93,134 L57,134
+            Q35,134 35,112 L35,40
+            Q35,18 57,18 Z"
+        android:strokeColor="#405762"
+        android:strokeWidth="7"
+        android:strokeLineJoin="round" />
+
+    <!-- Indicadores de nivel -->
+    <path
+        android:pathData="M5,47 L20,47
+            M5,72 L20,72
+            M5,97 L20,97"
+        android:strokeColor="#1BA1B8"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+
+</vector>
