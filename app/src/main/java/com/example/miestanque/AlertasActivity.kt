@@ -22,9 +22,6 @@ import com.example.miestanque.model.Alerta
 import com.example.miestanque.ui.components.BarraNavegacion
 import com.example.miestanque.ui.components.TarjetaAlerta
 import com.example.miestanque.ui.theme.*
-import android.content.Intent
-import android.app.Activity
-import androidx.compose.ui.platform.LocalContext
 
 class AlertasActivity : ComponentActivity() {
 
@@ -42,8 +39,6 @@ class AlertasActivity : ComponentActivity() {
 
 @Composable
 fun AlertasScreen() {
-    val contexto = LocalContext.current
-
     var filtro by remember {
         mutableStateOf("Todas")
     }
@@ -151,30 +146,7 @@ fun AlertasScreen() {
             }
         }
 
-        BarraNavegacion(
-            seleccion = "Alertas",
-            onSeleccion = { opcion ->
-
-                when (opcion) {
-
-                    "Inicio" -> {
-                        (contexto as? Activity)?.finish()
-                    }
-
-                    "Ajustes" -> {
-
-                        contexto.startActivity(
-                            Intent(
-                                contexto,
-                                ConfiguracionActivity::class.java
-                            )
-                        )
-
-                        (contexto as? Activity)?.finish()
-                    }
-                }
-            }
-        )
+        BarraNavegacion(seleccion = "Alertas")
     }
 
     // Detalle del evento seleccionado

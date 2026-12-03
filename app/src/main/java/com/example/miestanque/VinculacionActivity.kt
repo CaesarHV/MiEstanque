@@ -3,6 +3,7 @@ package com.example.miestanque
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
@@ -87,6 +88,11 @@ fun VinculacionScreen(
 
     var paso by remember { mutableStateOf(1) }
 
+    val volverPaso: () -> Unit = {
+        if (paso > 1) paso-- else onVolver()
+    }
+    BackHandler(onBack = volverPaso)
+
     var red by remember {
         mutableStateOf("WiFi-Casa")
     }
@@ -123,9 +129,7 @@ fun VinculacionScreen(
         ) {
 
             TextButton(
-                onClick = {
-                    if (paso > 1) paso-- else onVolver()
-                }
+                onClick = volverPaso
             ) {
                 Text("‹", fontSize = 30.sp)
             }

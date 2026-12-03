@@ -24,8 +24,8 @@ import androidx.compose.foundation.verticalScroll
 import com.example.miestanque.ui.components.TarjetaBomba
 import com.example.miestanque.ui.components.TarjetaMedicion
 import com.example.miestanque.ui.components.BarraNavegacion
-import android.content.Intent
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
+import com.example.miestanque.ui.components.navegarSeccion
 import androidx.compose.foundation.clickable
 
 class DashboardActivity : ComponentActivity() {
@@ -44,8 +44,6 @@ class DashboardActivity : ComponentActivity() {
 
 @Composable
 fun DashboardScreen() {
-    val contexto = LocalContext.current
-
     val nivel = 62
     val capacidad = 5000
 
@@ -119,38 +117,13 @@ fun DashboardScreen() {
         }
 
         // Barra inferior fija
-        BarraNavegacion(
-            seleccion = "Inicio",
-            onSeleccion = { opcion ->
-
-                when (opcion) {
-
-                    "Alertas" -> {
-                        contexto.startActivity(
-                            Intent(
-                                contexto,
-                                AlertasActivity::class.java
-                            )
-                        )
-                    }
-
-                    "Ajustes" -> {
-                        contexto.startActivity(
-                            Intent(
-                                contexto,
-                                ConfiguracionActivity::class.java
-                            )
-                        )
-                    }
-                }
-            }
-        )
+        BarraNavegacion(seleccion = "Inicio")
     }
 }
 
 @Composable
 fun EncabezadoEstanque() {
-    val contexto = LocalContext.current
+    val activity = LocalActivity.current
 
     Column(
         modifier = Modifier
@@ -178,13 +151,7 @@ fun EncabezadoEstanque() {
                 fontSize = 28.sp,
                 color = TextoClaro,
                 modifier = Modifier.clickable {
-
-                    contexto.startActivity(
-                        Intent(
-                            contexto,
-                            ConfiguracionActivity::class.java
-                        )
-                    )
+                    activity?.let { navegarSeccion(it, "Ajustes") }
                 }
             )
         }

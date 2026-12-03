@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.miestanque.ui.components.BarraNavegacion
 import com.example.miestanque.ui.theme.*
 import android.content.Intent
 
@@ -49,7 +50,7 @@ class ConfiguracionActivity : ComponentActivity() {
                             Intent(
                                 this@ConfiguracionActivity,
                                 VinculacionActivity::class.java
-                            )
+                            ).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                         )
                     }
                 )
@@ -286,6 +287,8 @@ fun ConfiguracionScreen(
                 fontWeight = FontWeight.Bold
             )
         }
+
+        BarraNavegacion(seleccion = "Ajustes")
     }
 
     if (mostrarConfirmacion) {

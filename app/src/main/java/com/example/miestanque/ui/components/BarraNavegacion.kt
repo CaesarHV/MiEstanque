@@ -1,5 +1,8 @@
 package com.example.miestanque.ui.components
 
+import android.app.Activity
+import android.content.Intent
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,15 +23,37 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
+import com.example.miestanque.AlertasActivity
+import com.example.miestanque.ConfiguracionActivity
+import com.example.miestanque.DashboardActivity
 import com.example.miestanque.ui.theme.*
 import kotlin.math.cos
 import kotlin.math.sin
 
+internal fun navegarSeccion(activity: Activity, opcion: String) {
+    val destino = when (opcion) {
+        "Inicio" -> DashboardActivity::class.java
+        "Alertas" -> AlertasActivity::class.java
+        "Ajustes" -> ConfiguracionActivity::class.java
+        else -> return
+    }
+
+    if (activity.javaClass == destino) return
+
+    val intent = Intent(activity, destino).addFlags(
+        Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+    )
+    activity.startActivity(intent)
+
+    // Dashboard es la base. Al cambiar de seccion, se cierra la anterior.
+    if (activity !is DashboardActivity) {
+        activity.finish()
+    }
+}
+
 @Composable
-fun BarraNavegacion(
-    seleccion: String,
-    onSeleccion: (String) -> Unit
-) {
+fun BarraNavegacion(seleccion: String) {
+    val activity = LocalActivity.current
 
     Column(
         modifier = Modifier
@@ -64,7 +89,7 @@ fun BarraNavegacion(
                     modifier = Modifier
                         .weight(1f)
                         .clickable {
-                            onSeleccion(opcion)
+                            activity?.let { navegarSeccion(it, opcion) }
                         }
                         .padding(vertical = 4.dp),
                     horizontalAlignment =
@@ -230,9 +255,6 @@ fun BarraNavegacionPreview() {
 
     MiEstanqueTheme {
 
-        BarraNavegacion(
-            seleccion = "Inicio",
-            onSeleccion = {}
-        )
+        BarraNavegacion(seleccion = "Inicio")
     }
 }
