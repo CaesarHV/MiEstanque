@@ -1,7 +1,5 @@
 package com.example.miestanque
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
@@ -30,15 +28,21 @@ import com.example.miestanque.ui.components.BarraNavegacion
 import com.example.miestanque.ui.theme.*
 import android.content.Intent
 
-class ConfiguracionActivity : ComponentActivity() {
+class ConfiguracionActivity : ActivityPrivada() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun mostrarPantalla() {
         enableEdgeToEdge()
 
         setContent {
             MiEstanqueTheme {
                 ConfiguracionScreen(
+                    correoCuenta = authRepository.currentUser?.email,
+                    onCerrarSesion = {
+                        if (sesionVigente()) {
+                            authRepository.cerrarSesion()
+                            abrirDestinoSesion(null)
+                        }
+                    },
 
                     onVolver = {
                         finish()
@@ -62,7 +66,9 @@ class ConfiguracionActivity : ComponentActivity() {
 @Composable
 fun ConfiguracionScreen(
     onVolver: () -> Unit = {},
-    onCambiarRed: () -> Unit = {}
+    onCambiarRed: () -> Unit = {},
+    correoCuenta: String? = null,
+    onCerrarSesion: () -> Unit = {}
 ) {
 
     var capacidad by remember { mutableStateOf("5000") }
@@ -79,6 +85,8 @@ fun ConfiguracionScreen(
     var mostrarSeguridad by remember {
         mutableStateOf(false)
     }
+
+    var mostrarCerrarSesion by remember { mutableStateOf(false) }
 
     val cap = capacidad.toIntOrNull() ?: 0
     val fondo = distanciaFondo.toIntOrNull() ?: 0
@@ -258,6 +266,25 @@ fun ConfiguracionScreen(
                 }
             }
 
+            if (correoCuenta != null) {
+                TituloConfiguracion("CUENTA")
+
+                TarjetaConfiguracion {
+                    Text(
+                        text = correoCuenta,
+                        color = TextoPrincipal,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                    HorizontalDivider(color = BordeClaro)
+                    TextButton(
+                        onClick = { mostrarCerrarSesion = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Cerrar sesión")
+                    }
+                }
+            }
+
             if (!datosValidos) {
                 Text(
                     text = "Revisa los valores ingresados antes de guardar.",
@@ -312,6 +339,27 @@ fun ConfiguracionScreen(
                     }
                 ) {
                     Text("Aceptar")
+                }
+            }
+        )
+    }
+
+    if (mostrarCerrarSesion) {
+        AlertDialog(
+            onDismissRequest = { mostrarCerrarSesion = false },
+            title = { Text("Cerrar sesión") },
+            text = { Text("¿Quieres cerrar tu sesión de MiEstanque?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    mostrarCerrarSesion = false
+                    onCerrarSesion()
+                }) {
+                    Text("Cerrar sesión")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarCerrarSesion = false }) {
+                    Text("Cancelar")
                 }
             }
         )

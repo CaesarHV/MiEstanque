@@ -1,8 +1,6 @@
 package com.example.miestanque
 
 import android.content.Intent
-import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -27,10 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.miestanque.ui.theme.*
 
-class VinculacionActivity : ComponentActivity() {
+class VinculacionActivity : ActivityPrivada() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun mostrarPantalla() {
         enableEdgeToEdge()
 
         setContent {
@@ -40,18 +37,14 @@ class VinculacionActivity : ComponentActivity() {
 
                     onVincular = {
 
-                        getSharedPreferences(
-                            "miestanque_demo",
-                            MODE_PRIVATE
-                        ).edit()
-                            .putBoolean("vinculado", true)
-                            .apply()
-
-                        abrirDashboard()
+                        if (sesionVigente()) {
+                            guardarVinculacion(uidSesion)
+                            abrirDashboard()
+                        }
                     },
 
                     onOmitir = {
-                        abrirDashboard()
+                        if (sesionVigente()) abrirDashboard()
                     },
 
                     onVolver = {

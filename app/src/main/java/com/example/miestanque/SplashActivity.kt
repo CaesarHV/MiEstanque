@@ -21,7 +21,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.miestanque.ui.theme.*
-import android.content.Intent
+import com.example.miestanque.repository.AuthRepository
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 
@@ -40,27 +40,7 @@ class SplashActivity : ComponentActivity() {
 
                     delay(1800)
 
-                    val preferencias = getSharedPreferences(
-                        "miestanque_demo",
-                        MODE_PRIVATE
-                    )
-
-                    val vinculado = preferencias.getBoolean(
-                        "vinculado",
-                        false
-                    )
-
-                    val destino = if (vinculado) {
-                        DashboardActivity::class.java
-                    } else {
-                        VinculacionActivity::class.java
-                    }
-
-                    startActivity(
-                        Intent(this@SplashActivity, destino)
-                    )
-
-                    finish()
+                    abrirDestinoSesion(AuthRepository().currentUser?.uid)
                 }
             }
         }

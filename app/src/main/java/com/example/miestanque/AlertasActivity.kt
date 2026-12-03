@@ -1,7 +1,5 @@
 package com.example.miestanque
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
@@ -23,10 +21,9 @@ import com.example.miestanque.ui.components.BarraNavegacion
 import com.example.miestanque.ui.components.TarjetaAlerta
 import com.example.miestanque.ui.theme.*
 
-class AlertasActivity : ComponentActivity() {
+class AlertasActivity : ActivityPrivada() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun mostrarPantalla() {
         enableEdgeToEdge()
 
         setContent {

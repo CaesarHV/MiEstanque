@@ -1,7 +1,5 @@
 package com.example.miestanque
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -28,10 +26,9 @@ import androidx.activity.compose.LocalActivity
 import com.example.miestanque.ui.components.navegarSeccion
 import androidx.compose.foundation.clickable
 
-class DashboardActivity : ComponentActivity() {
+class DashboardActivity : ActivityPrivada() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun mostrarPantalla() {
         enableEdgeToEdge()
 
         setContent {

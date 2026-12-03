@@ -13,3 +13,13 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Configuracion Firebase del entorno local
+/app/google-services.json
+
+# Secretos y claves de firma locales
+.env
+service-account.json
+*-firebase-adminsdk-*.json
+*.jks
+*.keystore
