@@ -1,0 +1,129 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "usuarios": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "estanques": {
+          "$origen": {
+            "estado": {
+              ".write": "auth != null && auth.uid === $uid && newData.exists() && ($origen === 'simulacion' || ($origen === 'fisico' && (!data.exists() || newData.child('capturadaMs').val() > data.child('capturadaMs').val())))",
+              ".validate": "newData.hasChildren(['distanciaCm', 'porcentaje', 'litros', 'capacidadL', 'nivel', 'rele', 'modo', 'capturadaMs', 'sincronizadaMs', 'origen']) && (!data.child('simulacion').exists() || newData.child('simulacion').exists()) && (($origen === 'fisico' && newData.child('origen').val() === 'FISICO') || ($origen === 'simulacion' && newData.child('origen').val() === 'SIMULACION'))",
+              "distanciaCm": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 400"
+              },
+              "porcentaje": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+              },
+              "litros": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('capacidadL').val()"
+              },
+              "capacidadL": {
+                ".validate": "newData.isNumber() && newData.val() >= 0.1 && newData.val() <= 100000"
+              },
+              "nivel": {
+                ".validate": "newData.val() === 'BAJO' || newData.val() === 'MEDIO' || newData.val() === 'NORMAL'"
+              },
+              "rele": {
+                ".validate": "newData.val() === 'ON' || newData.val() === 'OFF' || newData.val() === 'BLOQ'"
+              },
+              "modo": {
+                ".validate": "newData.val() === 'AUTO' || newData.val() === 'MANUAL' || newData.val() === 'PAUSA'"
+              },
+              "capturadaMs": {
+                ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 300000"
+              },
+              "sincronizadaMs": {
+                ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 60000"
+              },
+              "origen": {
+                ".validate": "($origen === 'fisico' && newData.val() === 'FISICO') || ($origen === 'simulacion' && newData.val() === 'SIMULACION')"
+              },
+              "simulacion": {
+                ".validate": "$origen === 'simulacion' && newData.hasChildren(['venceMs', 'bloqueoHastaMs', 'ultimaMuestraMs']) && ((newData.parent().child('rele').val() === 'BLOQ') === (newData.child('bloqueoHastaMs').val() > 0)) && ((newData.parent().child('modo').val() === 'PAUSA' || newData.parent().child('rele').val() === 'ON') === (newData.child('venceMs').val() > 0)) && (newData.parent().child('modo').val() !== 'MANUAL' || newData.parent().child('rele').val() === 'ON') && (newData.parent().child('modo').val() !== 'PAUSA' || newData.parent().child('rele').val() !== 'ON')",
+                "venceMs": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 35000"
+                },
+                "bloqueoHastaMs": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 35000"
+                },
+                "ultimaMuestraMs": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= now + 5000"
+                },
+                "$otro": {
+                  ".validate": false
+                }
+              },
+              "$otro": {
+                ".validate": false
+              }
+            },
+            "historial": {
+              ".indexOn": "capturadaMs",
+              "$id": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
+                ".validate": "newData.hasChildren(['distanciaCm', 'porcentaje', 'litros', 'capacidadL', 'nivel', 'rele', 'modo', 'capturadaMs', 'sincronizadaMs', 'origen']) && (($origen === 'fisico' && newData.child('origen').val() === 'FISICO') || ($origen === 'simulacion' && newData.child('origen').val() === 'SIMULACION'))",
+                "distanciaCm": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 400"
+                },
+                "porcentaje": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+                },
+                "litros": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('capacidadL').val()"
+                },
+                "capacidadL": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0.1 && newData.val() <= 100000"
+                },
+                "nivel": {
+                  ".validate": "newData.val() === 'BAJO' || newData.val() === 'MEDIO' || newData.val() === 'NORMAL'"
+                },
+                "rele": {
+                  ".validate": "newData.val() === 'ON' || newData.val() === 'OFF' || newData.val() === 'BLOQ'"
+                },
+                "modo": {
+                  ".validate": "newData.val() === 'AUTO' || newData.val() === 'MANUAL' || newData.val() === 'PAUSA'"
+                },
+                "capturadaMs": {
+                  ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 300000"
+                },
+                "sincronizadaMs": {
+                  ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 60000"
+                },
+                "origen": {
+                  ".validate": "($origen === 'fisico' && newData.val() === 'FISICO') || ($origen === 'simulacion' && newData.val() === 'SIMULACION')"
+                },
+                "$otro": {
+                  ".validate": false
+                }
+              }
+            },
+            "alertas": {
+              ".indexOn": "capturadaMs",
+              "$id": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
+                ".validate": "newData.hasChildren(['evento', 'capturadaMs', 'sincronizadaMs', 'origen']) && (($origen === 'fisico' && newData.child('origen').val() === 'FISICO') || ($origen === 'simulacion' && newData.child('origen').val() === 'SIMULACION'))",
+                "evento": {
+                  ".validate": "newData.val() === 'NIVEL_BAJO' || newData.val() === 'NIVEL_RECUPERADO' || newData.val() === 'RELE_BLOQUEADO' || ($origen === 'fisico' && (newData.val() === 'ESP32_PERDIDO' || newData.val() === 'ESP32_RECUPERADO'))"
+                },
+                "capturadaMs": {
+                  ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 300000"
+                },
+                "sincronizadaMs": {
+                  ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 60000"
+                },
+                "origen": {
+                  ".validate": "($origen === 'fisico' && newData.val() === 'FISICO') || ($origen === 'simulacion' && newData.val() === 'SIMULACION')"
+                },
+                "$otro": {
+                  ".validate": false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

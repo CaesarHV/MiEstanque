@@ -1,209 +1,108 @@
 package com.example.miestanque
 
+import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.miestanque.ui.theme.*
-import com.example.miestanque.ui.components.TarjetaNivel
-import androidx.compose.runtime.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.example.miestanque.ui.components.TarjetaBomba
-import com.example.miestanque.ui.components.TarjetaMedicion
-import com.example.miestanque.ui.components.BarraNavegacion
-import androidx.activity.compose.LocalActivity
-import com.example.miestanque.ui.components.navegarSeccion
-import androidx.compose.foundation.clickable
+import androidx.compose.material3.*
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.miestanque.model.VELOCIDAD_VIRTUAL
+import com.example.miestanque.ui.components.*
+import com.example.miestanque.ui.theme.*
 
 class DashboardActivity : ActivityPrivada() {
-
     override fun mostrarPantalla() {
         enableEdgeToEdge()
-
         setContent {
             MiEstanqueTheme {
-                DashboardScreen()
+                key(uidSesion, origen) {
+                    val pantalla = recordarPantalla(origen, dashboard = true)
+                    val fisica = pantalla.fisica
+                    val vigente = pantalla.lecturaFisica
+                    val real = vigente?.takeIf { it.sensorValido }
+                    val virtual = pantalla.medicionVirtual
+
+                    ControlesModo(pantalla) { enviar, guardarMuestra ->
+                        Column(Modifier.fillMaxSize().background(FondoClaro).safeDrawingPadding()) {
+                            Column(Modifier.fillMaxWidth().background(AzulOscuro).padding(16.dp)) {
+                                Text("Estanque casa", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Blanco)
+                                SelectorOrigen(origen, ::elegirOrigen)
+                                fisica?.let { Text(it.descripcion, color = TextoClaro) }
+                            }
+                            Column(
+                                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                EstadoFirebase(pantalla.nube)
+                                if (fisica != null && !vinculacionCompleta(uidSesion)) {
+                                    OutlinedButton(onClick = {
+                                        startActivity(Intent(this@DashboardActivity, VinculacionActivity::class.java))
+                                    }) { Text("Vincular ESP32") }
+                                }
+                                if (fisica != null && fisica.habilitada && !fisica.permiso) {
+                                    BotonPermisoRed { fisica.permiso = it }
+                                }
+                                TarjetaNivel(
+                                    virtual?.porcentaje ?: real?.porcentaje,
+                                    virtual?.litros ?: real?.litros, pantalla.capacidad,
+                                    virtual?.nivel ?: when {
+                                        vigente != null && !vigente.sensorValido && vigente.estado != "INICIO" -> "ERROR"
+                                        else -> vigente?.estado
+                                    }
+                                )
+                                if (pantalla.simulada) ControlNivelVirtual(pantalla, enviar, guardarMuestra)
+                                TarjetaBomba(
+                                    pantalla.rele, pantalla.modo,
+                                    habilitado = pantalla.controlDisponible,
+                                    ocupado = pantalla.ocupado,
+                                    mensaje = pantalla.mensaje,
+                                    simulada = pantalla.simulada,
+                                    estadoVirtual = if (pantalla.simulada) when {
+                                        !pantalla.nube.conectada -> "Simulación suspendida por falta de conexión"
+                                        !pantalla.nube.simulacionEnLinea() -> "Esperando el reloj de Firebase"
+                                        pantalla.nube.falloSimulacion != null -> "Simulación suspendida"
+                                        virtual == null -> "Relé virtual sin estado actual"
+                                        virtual.rele == "BLOQ" -> "Bloqueo de seguridad"
+                                        virtual.modo == "PAUSA" -> "Pausa · relé virtual apagado"
+                                        virtual.rele == "ON" -> "Llenado virtual en progreso"
+                                        virtual.porcentaje >= 90 -> "Llenado completado · relé virtual apagado"
+                                        else -> "Relé virtual apagado"
+                                    } else null,
+                                    velocidadVirtual = if (pantalla.simulada)
+                                        "Velocidad simulada · ${VELOCIDAD_VIRTUAL.toInt()} puntos porcentuales por segundo"
+                                    else null,
+                                    onComando = { if (sesionVigente()) enviar(SolicitudEstanque(it)) }
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    TarjetaMedicion(
+                                        titulo = if (pantalla.simulada) "Distancia virtual" else "Distancia del Grove",
+                                        valor = (virtual?.distanciaCm ?: real?.distanciaCm)
+                                            ?.let { "${numeroLocal(it, 1)} cm" } ?: "—",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TarjetaMedicion(
+                                        titulo = if (pantalla.simulada) "Captura" else "Antigüedad",
+                                        valor = virtual?.let { fechaRegistro(it.capturadaMs) }
+                                            ?: fisica?.edadMs?.let { "${numeroLocal(it / 1000.0, 1)} s" } ?: "—",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                OutlinedButton(onClick = {
+                                    startActivity(Intent(this@DashboardActivity, HistorialActivity::class.java))
+                                }) { Text("Historial de mediciones") }
+                            }
+                            BarraNavegacion(seleccion = "Inicio")
+                        }
+                    }
+                }
             }
         }
-    }
-}
-
-@Composable
-fun DashboardScreen() {
-    val nivel = 62
-    val capacidad = 5000
-
-    // Mediciones simuladas
-    val distancia = if (nivel == 18) 165 else 91
-    val temperatura = "22,5 °C"
-
-    var modoBomba by remember {
-        mutableStateOf("Automático")
-    }
-
-
-    val bombaEncendida = when (modoBomba) {
-        "Encender" -> true
-        "Apagar" -> false
-        else -> nivel < 20
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(FondoClaro)
-            .safeDrawingPadding()
-    ) {
-
-        EncabezadoEstanque()
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    horizontal = 20.dp,
-                    vertical = 14.dp
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-
-            TarjetaNivel(
-                nivel = nivel,
-                capacidad = capacidad
-            )
-
-            TarjetaBomba(
-                bombaEncendida = bombaEncendida,
-                modo = modoBomba,
-                onModoChange = {
-                    modoBomba = it
-                }
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                    Arrangement.spacedBy(12.dp)
-            ) {
-
-                TarjetaMedicion(
-                    titulo = "Distancia al agua",
-                    valor = "$distancia cm",
-                    modifier = Modifier.weight(1f)
-                )
-
-                TarjetaMedicion(
-                    titulo = "Temperatura",
-                    valor = temperatura,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // Barra inferior fija
-        BarraNavegacion(seleccion = "Inicio")
-    }
-}
-
-@Composable
-fun EncabezadoEstanque() {
-    val activity = LocalActivity.current
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(AzulOscuro)
-            .padding(20.dp)
-    ) {
-
-        // Nombre del estanque
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-
-            Text(
-                text = "Estanque casa",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = Blanco
-            )
-
-            Text(
-                text = "⚙",
-                fontSize = 28.sp,
-                color = TextoClaro,
-                modifier = Modifier.clickable {
-                    activity?.let { navegarSeccion(it, "Ajustes") }
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = "Maquehue · capacidad útil 5.000 L",
-            fontSize = 14.sp,
-            color = TextoClaro
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Estado de conexión
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    color = FondoConexion,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(Verde, CircleShape)
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Text(
-                text = "Conectado por Wi-Fi",
-                fontSize = 13.sp,
-                color = TextoClaro
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Text(
-                text = "hace 2 min",
-                fontSize = 13.sp,
-                color = TextoClaro
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun DashboardScreenPreview() {
-    MiEstanqueTheme {
-        DashboardScreen()
     }
 }

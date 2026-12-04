@@ -22,13 +22,13 @@ import com.example.miestanque.ui.theme.*
 
 @Composable
 fun MedidorNivel(
-    nivel: Int,
+    nivel: Double?,
     umbralBajo: Int = 20,
     umbralAlto: Int = 90
 ) {
 
-    val porcentaje = nivel.coerceIn(0, 100)
-    val nivelBajo = porcentaje < umbralBajo
+    val porcentaje = nivel?.toFloat()
+    val nivelBajo = porcentaje != null && porcentaje <= umbralBajo
 
     Row(
         modifier = Modifier.height(220.dp),
@@ -67,7 +67,7 @@ fun MedidorNivel(
             val inicioX = 15.dp.toPx()
             val radio = ancho / 2
 
-            val alturaAgua = alto * porcentaje / 100f
+            val alturaAgua = alto * (porcentaje ?: 0f) / 100f
 
             // Fondo del medidor
             drawRoundRect(
@@ -211,6 +211,6 @@ fun MedidorNivel(
 @Composable
 fun MedidorNivelPreview() {
     MiEstanqueTheme {
-        MedidorNivel(nivel = 62)
+        MedidorNivel(nivel = 62.0)
     }
 }

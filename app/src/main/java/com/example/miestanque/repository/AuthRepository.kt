@@ -14,5 +14,8 @@ class AuthRepository(private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 
     fun recuperarClave(correo: String) = auth.sendPasswordResetEmail(correo)
 
-    fun cerrarSesion() = auth.signOut()
+    fun cerrarSesion() {
+        TokenEstanque.limpiar()
+        auth.signOut()
+    }
 }
