@@ -1,28 +1,37 @@
+# Herramientas y configuraci?n local
+.gradle/
+.kotlin/
+.idea/
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
 local.properties
+/captures/
+/android/
+.externalNativeBuild/
+.cxx/
+.DS_Store
 
-# Configuracion Firebase del entorno local
-/app/google-services.json
+# Productos de compilaci?n
+build/
+*.apk
+*.aab
 
-# Secretos y claves de firma locales
+# Firebase y secretos locales
+google-services.json
 .env
-service-account.json
+.env.*
+!.env.example
+service-account*.json
+service_account*.json
 *-firebase-adminsdk-*.json
+secrets.properties
 *.jks
 *.keystore
+*.keystore.lock
+*.p12
+*.pfx
+*.pem
+*.key
 
-# Credenciales Wi-Fi locales del prototipo
-/hardware/estanque_esp32/wifi_secrets.h
+# Credenciales Wi-Fi y sketch local con credenciales incrustadas
+wifi_secrets.h
+/estanque_esp32/
