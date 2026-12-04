@@ -42,7 +42,9 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`. El informe de p
   .\gradlew.bat assembleDebug testDebugUnitTest
   ```
 
-En el entorno restringido de la entrega, el comando con las rutas por defecto falló al crear el bloqueo del Wrapper en `C:\.gradle`. Con las rutas de Gradle y Android escribibles, la caché disponible y el compilador Kotlin en el proceso de Gradle, se completaron ambas tareas sin excluir la validación de firma. La verificación del llenado virtual obtuvo **27 pruebas unitarias aprobadas**, con cero fallos y cero omisiones.
+En el entorno restringido de la entrega, el comando con las rutas por defecto falló al crear el bloqueo del Wrapper en `C:\.gradle`. Con rutas escribibles y la caché existente, Gradle completó la ejecución incremental en la copia de trabajo. En un clon limpio, el comando completo siguió fallando en `:app:validateSigningDebug` por acceso denegado a `debug.keystore.lock`, incluso usando una copia de la clave existente en una carpeta nueva.
+
+En ese clon, `testDebugUnitTest` ejecutó **27 pruebas unitarias** con cero fallos y cero omisiones. Para comprobar por separado el empaquetado en este entorno se ejecutó `assembleDebug -x validateSigningDebug` con la clave existente y se verificó la firma v2 del APK con `apksigner verify`. Esa comprobación omitió la tarea de validación que fallaba. Para verificar la compilación normal en otro computador, ejecuta el comando completo sin exclusiones.
 
 ## Configurar Firebase
 
