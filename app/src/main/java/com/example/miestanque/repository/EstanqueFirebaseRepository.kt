@@ -30,6 +30,7 @@ internal class EstanqueFirebaseRepository(contexto: Context, private val base: F
     private val http = FirebaseHttp(auth, URL_BASE)
     private val cola = ColaMediciones(contexto)
     private val vaciado = Mutex()
+    private val simulacion = Mutex()
     private val cambios = MutableStateFlow(0L)
     val cambiosCola = cambios
     private var observacionFisica: ObservacionFisica? = null
@@ -203,11 +204,20 @@ internal class EstanqueFirebaseRepository(contexto: Context, private val base: F
     suspend fun cambiarSimulacion(
         uid: String, accion: AccionVirtual, valor: Double?, reloj: () -> Long,
         conectado: () -> Boolean
-    ): Boolean = actualizarSimulacion(uid, accion, valor, reloj, conectado, { 0 })
+    ): Boolean = simulacion.withLock {
+        actualizarSimulacion(uid, accion, valor, reloj, conectado, { 0 })
+    }
 
     suspend fun avanzarSimulacion(
         uid: String, reloj: () -> Long, conectado: () -> Boolean, conexionContinuaMs: () -> Long
-    ): Boolean = actualizarSimulacion(uid, null, null, reloj, conectado, conexionContinuaMs)
+    ): Boolean {
+        if (!simulacion.tryLock()) return false
+        try {
+            return actualizarSimulacion(uid, null, null, reloj, conectado, conexionContinuaMs)
+        } finally {
+            simulacion.unlock()
+        }
+    }
 
     private suspend fun actualizarSimulacion(
         uid: String, accion: AccionVirtual?, valor: Double?, reloj: () -> Long,
@@ -215,51 +225,72 @@ internal class EstanqueFirebaseRepository(contexto: Context, private val base: F
     ): Boolean {
         val origen = OrigenEstanque.SIMULACION
         val rutaEstado = "${ruta(uid, origen)}/estado"
-        repeat(4) {
-            if (!conectado()) throw IOException("Conecta Firebase para cambiar el estado compartido")
-            val actual = http.consultar(rutaEstado, uid)
-            val etag = actual.etag?.takeIf { actual.codigo == 200 } ?: throw IOException("Firebase no confirmó la lectura")
-            val json = JsonParser.parseString(actual.cuerpo)
-            val anterior = medicion(json, origen)
-            if (!json.isJsonNull && anterior == null) throw IOException("Estado simulado inválido")
-            if (accion != null && anterior == null) throw IOException("Primero inicializa la simulación")
-            val ahora = reloj()
-            val tiempos = if (anterior != null) json.asJsonObject.getAsJsonObject("simulacion") else null
-            val previo = anterior?.let {
-                if (tiempos == null) EstadoVirtual(it).normalizar(ahora)
-                else EstadoVirtual(it,
-                    tiempos.numero("venceMs")?.toLong() ?: 0,
-                    tiempos.numero("bloqueoHastaMs")?.toLong() ?: 0,
-                    tiempos.numero("ultimaMuestraMs")?.toLong() ?: 0)
-            }
-            val nuevo = previo?.cambiar(accion, valor, ahora, if (tiempos != null) conexionContinuaMs() else 0)
-                ?: EstadoVirtual(simulacionInicial(ahora)).normalizar(ahora)
-            if (nuevo === previo && tiempos != null) return false
-            val muestra = previo != null && nuevo.guardarMuestra(previo, accion, ahora)
-            val medicion = nuevo.medicion.copy(capturadaMs = ahora)
-            val datos = payload(medicion).apply {
-                add("simulacion", gson.toJsonTree(mapOf(
-                    "venceMs" to nuevo.venceMs,
-                    "bloqueoHastaMs" to nuevo.bloqueoHastaMs,
-                    "ultimaMuestraMs" to if (muestra) ahora else nuevo.ultimaMuestraMs
-                )))
-            }
-            if (!conectado()) throw IOException("Firebase se desconectó antes del cambio")
-            when (http.guardar(rutaEstado, uid, etag, datos.toString(), conectado).codigo) {
-                412 -> return@repeat
-                200 -> {
-                    if (previo != null) {
-                        val alertas = eventos(anterior, medicion).map { alerta(it, origen, ahora) }
-                        val registros = listOfNotNull(medicion.takeIf { muestra }?.let(::historico)) + alertas
-                        withContext(NonCancellable) { encolar(uid, origen, registros) }
-                    }
-                    return true
-                }
-                else -> throw IOException("Firebase no confirmó el cambio de simulación")
-            }
+        val operacion = accion?.name ?: "avance"
+        var registros = emptyList<RegistroPendiente>()
+        fun invalida(causa: Throwable? = null): Nothing {
+            android.util.Log.w(TAG_FIREBASE, "op=$operacion resultado=respuesta_invalida excepcion=${causa?.javaClass?.simpleName ?: "-"}")
+            throw FalloFirebaseHttp("respuesta_invalida", "Estado simulado inválido en Firebase", causa)
         }
-        if (accion == null) return false
-        throw IOException("Hubo cambios simultáneos. Vuelve a intentarlo")
+
+        return actualizarCondicional(
+            explicita = accion != null,
+            leer = { intento ->
+                if (!conectado()) throw IOException("Conecta Firebase para cambiar el estado compartido")
+                val actual = http.consultar(rutaEstado, uid, operacion, intento)
+                if (actual.codigo != 200) throw errorHttp(actual.codigo)
+                val etag = actual.etag?.takeIf { it.isNotBlank() } ?: invalida()
+                val json = try {
+                    JsonParser.parseString(actual.cuerpo.takeIf { it.isNotBlank() } ?: invalida())
+                } catch (e: com.google.gson.JsonParseException) {
+                    invalida(e)
+                }
+                etag to json
+            },
+            preparar = preparar@{ json ->
+                val anterior = medicion(json, origen)
+                if (!json.isJsonNull && anterior == null) invalida()
+                if (accion != null && anterior == null) throw IOException("Primero inicializa la simulación")
+                val ahora = reloj()
+                val tiempos = anterior?.let { json.asJsonObject.get("simulacion") }?.let {
+                    if (!it.isJsonObject) invalida()
+                    it.asJsonObject
+                }
+                val previo = anterior?.let {
+                    if (tiempos == null) EstadoVirtual(it).normalizar(ahora)
+                    else EstadoVirtual(it,
+                        tiempos.numero("venceMs")?.toLong() ?: invalida(),
+                        tiempos.numero("bloqueoHastaMs")?.toLong() ?: invalida(),
+                        tiempos.numero("ultimaMuestraMs")?.toLong() ?: invalida())
+                }
+                val nuevo = previo?.cambiar(accion, valor, ahora, if (tiempos != null) conexionContinuaMs() else 0)
+                    ?: EstadoVirtual(simulacionInicial(ahora)).normalizar(ahora)
+                if (nuevo === previo && (tiempos != null || (nuevo.venceMs == 0L && nuevo.bloqueoHastaMs == 0L))) {
+                    return@preparar null
+                }
+                val muestra = previo != null && nuevo.guardarMuestra(previo, accion, ahora)
+                val medicion = nuevo.medicion.copy(capturadaMs = ahora)
+                val datos = payload(medicion).apply {
+                    add("simulacion", gson.toJsonTree(mapOf(
+                        "venceMs" to nuevo.venceMs,
+                        "bloqueoHastaMs" to nuevo.bloqueoHastaMs,
+                        "ultimaMuestraMs" to if (muestra) ahora else nuevo.ultimaMuestraMs
+                    )))
+                }
+                registros = if (previo == null) emptyList() else {
+                    listOfNotNull(medicion.takeIf { muestra }?.let(::historico)) +
+                        eventos(anterior, medicion).map { alerta(it, origen, ahora) }
+                }
+                CambioCondicional<com.google.gson.JsonElement>(datos) { confirmado ->
+                    esRegistroConfirmado(confirmado.toString(), datos.toString())
+                }
+            },
+            escribir = { intento, etag, datos ->
+                http.guardar(rutaEstado, uid, etag, datos.toString(), conectado, operacion, intento).codigo
+            },
+            confirmado = {
+                withContext(NonCancellable) { encolar(uid, origen, registros) }
+            }
+        )
     }
 
     suspend fun observarFisico(uid: String, estado: EstadoEstanque?, conectado: () -> Boolean) {

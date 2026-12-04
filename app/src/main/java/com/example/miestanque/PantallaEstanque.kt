@@ -31,7 +31,7 @@ internal class PantallaEstanque(val fisica: ConexionEstanque?, val nube: NubeEst
 
 @Composable
 internal fun recordarPantalla(origen: OrigenEstanque, dashboard: Boolean): PantallaEstanque {
-    val nube = recordarNube(origen)
+    val nube = recordarNube(origen, avanzar = dashboard)
     val fisica = if (origen == OrigenEstanque.FISICO) recordarConexionEstanque() else null
     if (dashboard && fisica != null) {
         val actividad = LocalActivity.current as ActivityPrivada

@@ -38,6 +38,7 @@ internal class NubeEstanque(val uid: String, val origen: OrigenEstanque, val rep
         conectada = online
     }
     var estado by mutableStateOf<Medicion?>(null)
+    var estadoRecibido by mutableStateOf(false)
     var reloj by mutableStateOf<Pair<Long, Long>?>(null)
     var falloSimulacion by mutableStateOf<String?>(null)
 
@@ -55,18 +56,16 @@ internal class NubeEstanque(val uid: String, val origen: OrigenEstanque, val rep
             var desdeLectura: Long? = null
             while (vigente()) {
                 val local = estado
-                if (desdeLectura == null || local == null || local.rele != "OFF" ||
-                    local.modo == "PAUSA" || local.modo == "MANUAL" || local.porcentaje <= 20
-                ) {
+                if (estadoRecibido && requiereAvanceVirtual(local)) {
                     if (!ocupado) {
                         try {
-                            repo.avanzarSimulacion(uid, ::tiempoFirebase, { vigente() && !ocupado }) {
+                            repo.avanzarSimulacion(uid, ::tiempoFirebase, vigente) {
                                 desdeLectura?.let { SystemClock.elapsedRealtime() - it } ?: 0
                             }
                             if (desdeLectura == null) desdeLectura = SystemClock.elapsedRealtime()
                             falloSimulacion = null
                         } catch (e: IOException) {
-                            if (vigente() && !ocupado) {
+                            if (vigente()) {
                                 desdeLectura = null
                                 falloSimulacion = e.message
                                 delay(2_000)
@@ -94,7 +93,9 @@ internal class NubeEstanque(val uid: String, val origen: OrigenEstanque, val rep
 }
 
 @Composable
-internal fun recordarNube(origen: OrigenEstanque, destino: String? = null, leerEstado: Boolean = true): NubeEstanque {
+internal fun recordarNube(
+    origen: OrigenEstanque, destino: String? = null, leerEstado: Boolean = true, avanzar: Boolean = false
+): NubeEstanque {
     val actividad = LocalActivity.current as ActivityPrivada
     val uid = actividad.uidSesion
     val repo = (actividad.application as MiEstanqueApplication).datosEstanque
@@ -117,11 +118,16 @@ internal fun recordarNube(origen: OrigenEstanque, destino: String? = null, leerE
                             }
                         }
                     }
-                    launch { nube.simularEnPrimerPlano() }
+                    if (avanzar) launch {
+                        actividad.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            nube.simularEnPrimerPlano()
+                        }
+                    }
                 }
                 if (leerEstado || origen == OrigenEstanque.SIMULACION) launch {
                     repo.estado(uid, origen).catch { nube.falloLectura = it.message }.collect {
                         nube.estado = repo.leerMedicion(it, origen)
+                        nube.estadoRecibido = true
                     }
                 }
                 if (destino != null) launch {
@@ -165,6 +171,7 @@ internal fun recordarNube(origen: OrigenEstanque, destino: String? = null, leerE
             } finally {
                 nube.actualizarConexion(false)
                 nube.estado = null
+                nube.estadoRecibido = false
                 nube.reloj = null
                 nube.falloSimulacion = null
                 nube.remotos = emptyList()

@@ -11,6 +11,10 @@ private const val BLOQUEO_MS = 30_000L
 private const val NIVEL_ENCENDIDO = 20.0
 private const val NIVEL_APAGADO = 90.0
 
+internal fun requiereAvanceVirtual(medicion: Medicion?): Boolean =
+    medicion == null || medicion.rele != "OFF" || medicion.modo == "PAUSA" ||
+        (medicion.modo == "AUTO" && medicion.porcentaje <= NIVEL_ENCENDIDO)
+
 internal data class EstadoVirtual(
     val medicion: Medicion,
     val venceMs: Long = 0,
@@ -114,7 +118,7 @@ internal data class EstadoVirtual(
             modo = modo,
             rele = rele
         )
-        if (accion == null && nueva == anterior && vence == venceMs && bloqueo == bloqueoHastaMs) return this
+        if (nueva == anterior && vence == venceMs && bloqueo == bloqueoHastaMs) return this
         return copy(
             medicion = nueva.copy(capturadaMs = ahora, sincronizadaMs = null),
             venceMs = vence,
