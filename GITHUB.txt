@@ -1,0 +1,4 @@
+MiEstanque — Aplicaciones Móviles para IoT, INACAP
+https://github.com/CaesarHV/MiEstanque.git
+Rama: master
+Versión base: eb9671a

@@ -1,77 +1,52 @@
 # MiEstanque
 
-Prototipo de Aplicaciones Móviles para IoT, INACAP. La aplicación Android usa Kotlin, Jetpack Compose y Firebase. Permite observar un estanque simulado compartido por cuenta o conectarse por Wi‑Fi al prototipo Arduino UNO y ESP32.
+Proyecto de Aplicaciones Móviles para IoT de INACAP. La aplicación Kotlin usa Jetpack Compose, Firebase Authentication y Firebase Realtime Database. Tiene dos orígenes de medición independientes. **Simulación** comparte el estado virtual entre los dispositivos de la misma cuenta. **Físico** consulta por Wi-Fi al prototipo formado por Arduino UNO R3 y ESP32.
 
-## Abrir y compilar desde un clon
+## Abrir y compilar en otro computador
 
-1. Cuando esté disponible el repositorio privado, clónalo con una cuenta autorizada.
+1. Abre en Android Studio la carpeta que contiene `settings.gradle.kts`, o clona el [repositorio de MiEstanque](https://github.com/CaesarHV/MiEstanque) con una cuenta autorizada si GitHub solicita acceso.
 
    ```powershell
-   git clone https://github.com/PROPIETARIO/MiEstanque.git
+   git clone https://github.com/CaesarHV/MiEstanque.git
    cd MiEstanque
    ```
 
-2. Abre la carpeta raíz en Android Studio. Usa una versión del IDE compatible con **AGP 9.2.1**. En SDK Manager instala **Android SDK Platform 37** y **Android SDK Platform-Tools**. Para probar sin un teléfono, crea también un dispositivo virtual API 37. El proyecto usa **compileSdk 37**, **targetSdk 37** y **minSdk 26**.
-3. Selecciona **JDK 25** como Gradle JDK en Android Studio. Si compilas desde una terminal, apunta `JAVA_HOME` a ese JDK. El repositorio incluye el Wrapper de **Gradle 9.4.1** y la configuración del daemon para Java 25. El catálogo fija **Kotlin 2.2.10**, **Firebase BoM 34.19.0** y el complemento Google Services **4.6.0**.
-4. Desde Firebase Console, descarga la configuración cliente del proyecto **MiEstanque** para el paquete `com.example.miestanque` y guárdala como `app/google-services.json`. Consigue acceso al proyecto con su administrador. Android Studio configura el SDK local al abrir el proyecto. En compilación por terminal, indica la ubicación del SDK mediante `ANDROID_HOME` o un `local.properties` propio con `sdk.dir`. Ambos archivos de configuración local se excluyen de Git.
-5. Sincroniza el proyecto con **Sync Project with Gradle Files**. La primera sincronización necesita acceso a las distribuciones y repositorios configurados por Gradle. Selecciona la variante `debug`, un emulador o un dispositivo, y pulsa **Run**.
+2. Usa Android Studio compatible con **AGP 9.2.1**. Instala **Android SDK Platform 37** y **Platform-Tools** desde SDK Manager. El proyecto tiene `compileSdk` y `targetSdk` 37, con `minSdk` 26. Para ejecutar la app, conecta un dispositivo compatible o crea un emulador. La sincronización se verificó con API 35 y API 37.
+3. Configura **JDK 25** como Gradle JDK en el IDE. Para la terminal, configura `JAVA_HOME` con ese JDK y `ANDROID_HOME` con el SDK Android. Android Studio puede generar su propio `local.properties`. Usa el Wrapper incluido de **Gradle 9.4.1** y sincroniza con Gradle. La primera compilación puede requerir Internet para bajar la distribución y las dependencias.
+4. La carpeta de entrega privada contiene la configuración cliente de Firebase en `app/google-services.json`. Para un clon de GitHub, solicita al administrador el archivo del proyecto Firebase **MiEstanque** para el paquete `com.example.miestanque` y colócalo en esa ruta. El archivo cliente se mantiene excluido de Git. Las contraseñas de usuario y las claves administrativas se manejan por separado. [Configuración cliente de Firebase para Android](https://firebase.google.com/docs/android/setup)
+5. Ejecuta la compilación y las pruebas desde la raíz.
 
-En Windows, desde la raíz del clon:
+   ```powershell
+   .\gradlew.bat clean assembleDebug testDebugUnitTest
+   ```
 
-```powershell
-.\gradlew.bat assembleDebug testDebugUnitTest
-```
+   En macOS o Linux usa `./gradlew clean assembleDebug testDebugUnitTest`. El APK queda en `app/build/outputs/apk/debug/app-debug.apk` y el informe unitario en `app/build/reports/tests/testDebugUnitTest/index.html`. Las pruebas instrumentadas se incluyen en `app/src/androidTest` y se ejecutan con `connectedDebugAndroidTest` en un dispositivo o emulador.
 
-En macOS y Linux:
+Si falla el bloqueo de firma de depuración o del Wrapper, verifica los permisos del directorio del usuario y cierra compilaciones concurrentes. Se pueden configurar `ANDROID_USER_HOME` y `GRADLE_USER_HOME` con rutas escribibles del equipo. Ejecuta el comando completo. Para actualizar una instalación existente se requiere una firma compatible con la del APK instalado.
 
-```sh
-./gradlew assembleDebug testDebugUnitTest
-```
+## Usar el proyecto Firebase de la entrega
 
-El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`. El informe de pruebas unitarias queda en `app/build/reports/tests/testDebugUnitTest/index.html`. Para ejecutar solo las pruebas unitarias, usa `testDebugUnitTest`. Las pruebas instrumentadas requieren un dispositivo o emulador y se ejecutan por separado con `connectedDebugAndroidTest`.
+- Inicia sesión por correo y contraseña con una cuenta de prueba autorizada. El código apunta al backend MiEstanque configurado en `EstanqueFirebaseRepository.URL_BASE`. Migrar a otro proyecto requiere ajustar esa dirección además de obtener su JSON cliente.
+- [database.rules.json](database.rules.json) documenta las reglas del proyecto. Abrir o compilar la entrega no requiere publicarlas. Las rutas se aíslan por UID y por origen en `usuarios/{uid}/estanques/{fisico|simulacion}`. Las reglas validan estructura y rangos. Firebase asigna la hora de sincronización.
+- El modo físico usa HTTP sin TLS solo en la variante `debug` y solo para `192.168.4.1`. La autenticación de Firebase y el token del relé son controles distintos. El token de comando se ingresa en la app y permanece en memoria de la sesión.
 
-### Resolver un error de debug.keystore.lock
+## Verificar la simulación
 
-- Cierra las compilaciones que estén usando la misma clave. Comprueba que tu usuario pueda crear archivos en la carpeta de Android y que tenga acceso al `debug.keystore` existente.
-- Si esa carpeta es de solo lectura, selecciona una carpeta escribible mediante `ANDROID_USER_HOME`. Coloca allí una copia de la misma clave de depuración si esa carpeta aún no contiene una. Si ya existe una clave allí, compara la firma antes de usarla o elige otra carpeta. Conservar la firma permite actualizar un APK ya instalado con esa clave.
-- Si falla el bloqueo del Wrapper antes de iniciar Gradle, elige también un `GRADLE_USER_HOME` escribible. Repite el comando completo, incluida la validación de firma.
+1. Abre **Simulación** con la misma cuenta en los dos dispositivos. En Ajustes cambia la capacidad en uno y verifica que el otro actualice el volumen y la capacidad en Dashboard. Intercambia los roles.
+2. Aplica un nivel cercano al 0 % y selecciona **Automático** si el relé está en pausa. El nivel avanza aproximadamente 20 puntos cada 2 s y se detiene al 90 %. Verifica el mismo estado en ambos dispositivos.
+3. Inicia otro llenado y confirma **Detener bomba** desde el otro dispositivo. Ambos deben mostrar la pausa. El modo manual dura como máximo 15 s, el automático 20 s, y la pausa y el bloqueo 30 s.
+4. Con el historial previamente cargado, desconecta un dispositivo y guarda una **muestra local en historial**. Fuerza el cierre, vuelve a abrir sin borrar datos y restablece Internet. Comprueba que la muestra pendiente llegue al historial del UID y que el estado compartido se conserve.
+5. Para revisar solicitudes, usa `adb -s SERIAL logcat -s MiEstanqueFirebase:D`. Filtra por `op=avance`, `op=CAP`, `op=NIVEL` u `op=OFF`.
 
-  ```powershell
-  $env:ANDROID_USER_HOME = 'RUTA_ESCRIBIBLE_CON_LA_CLAVE_DEBUG_EXISTENTE'
-  $env:GRADLE_USER_HOME = 'RUTA_ESCRIBIBLE_PARA_GRADLE'
-  .\gradlew.bat assembleDebug testDebugUnitTest
-  ```
+## Hardware y documentación técnica
 
-En el entorno restringido de la entrega, el comando con las rutas por defecto falló al crear el bloqueo del Wrapper en `C:\.gradle`. Con rutas escribibles y la caché existente, Gradle completó la ejecución incremental en la copia de trabajo. En un clon limpio, el comando completo siguió fallando en `:app:validateSigningDebug` por acceso denegado a `debug.keystore.lock`, incluso usando una copia de la clave existente en una carpeta nueva.
+- [Montaje, protocolo UART y API HTTP del prototipo](hardware/README.md).
+- [Documentación de los sketches históricos](hardware/REFERENCIA_HISTORICA.md).
+- [Consultas, escrituras y evaluación energética](EFICIENCIA.md).
+- [Enlace del repositorio en texto plano](GITHUB.txt).
 
-En ese clon, `testDebugUnitTest` ejecutó **27 pruebas unitarias** con cero fallos y cero omisiones. Para comprobar por separado el empaquetado en este entorno se ejecutó `assembleDebug -x validateSigningDebug` con la clave existente y se verificó la firma v2 del APK con `apksigner verify`. Esa comprobación omitió la tarea de validación que fallaba. Para verificar la compilación normal en otro computador, ejecuta el comando completo sin exclusiones.
+Para reproducir el montaje físico, usa [el sketch del UNO](estanque_uno/estanque_uno.ino) y [el ESP32 definitivo](hardware/prototipo/estanque_esp32/estanque_esp32.ino). El ESP32 recuperado crea la red local `MiEstanque` y sirve el panel web en `http://192.168.4.1/`. Antes de compilarlo, copia [la plantilla de credenciales](hardware/prototipo/estanque_esp32/wifi_secrets.example.h) a `wifi_secrets.h` en la misma carpeta y completa sus dos valores localmente. El [montaje histórico](hardware/REFERENCIA_HISTORICA.md) conserva sus propios sketches para consulta.
 
-## Configurar Firebase
+## Alcance de verificación
 
-1. En Firebase Console habilita **Authentication → Método de acceso → Correo electrónico/contraseña**. Usa una cuenta de pruebas autorizada y mantén sus credenciales fuera de Git.
-2. Abre **Realtime Database**. El código actual apunta a `https://miestanque-default-rtdb.firebaseio.com`, tanto para el SDK como para las escrituras REST. Si se usa otro proyecto Firebase, descarga su configuración cliente y ajusta `URL_BASE` en `EstanqueFirebaseRepository.kt` a la URL de su instancia. Cambiar solo el JSON deja la URL de Realtime Database intacta.
-3. Conserva una copia de las reglas vigentes. **Antes de usar esta versión, publica manualmente** todo el contenido de [database.rules.json](database.rules.json) desde **Realtime Database → Reglas**. Esta versión añade los plazos compartidos del llenado a `simulacion/estado`.
-4. Como comprobación pendiente, usa el simulador de reglas con dos UID de prueba. Verifica que cada cuenta pueda acceder a su rama y que se rechacen el acceso a otro UID, un nivel mayor a 100 y un origen que no corresponda a la rama.
-
-Las reglas aplican aislamiento por UID y validaciones de esquema y rangos. El estado, historial y alertas están en `usuarios/{uid}/estanques/{fisico|simulacion}`. Firebase asigna `sincronizadaMs` en el servidor. La app presenta las fechas como `dd/MM/yyyy HH:mm:ss`.
-
-## Probar la simulación
-
-1. Inicia sesión con Internet, selecciona **Simulación** y espera el estado compartido.
-2. Confirma **Detener bomba**, mueve el deslizador al 0 %, pulsa **Aplicar nivel compartido** y confirma. A continuación, confirma **Automático**.
-3. Comprueba que el nivel suba aproximadamente 20 puntos porcentuales cada dos segundos y se detenga al 90 %. La velocidad de demostración es de 10 puntos porcentuales por segundo. Verifica también el volumen, la distancia virtual y las alertas al cambiar el nivel.
-4. Repite la prueba y confirma **Detener bomba** durante el llenado. La pausa dura 30 segundos. **Llenar ahora** inicia el modo manual de hasta 15 segundos. El modo automático arranca al 20 % o menos y bloquea el relé durante 30 segundos cuando vence su máximo de 20 segundos.
-5. Para la prueba pendiente entre dos emuladores, deja ambos en Simulación con la misma cuenta y compara la cadencia con la de un solo dispositivo. Al confirmar OFF desde cualquiera, los dos deben reflejar la pausa. Desconecta ambos durante otro llenado y comprueba al reconectarlos que se respete el plazo compartido y que no se acumulen incrementos atrasados.
-
-Para verificar la persistencia offline, carga el historial con Internet, desconecta un dispositivo, guarda una **muestra local en historial** y vuelve a abrir la app sin borrar sus datos. Restablece la conexión y comprueba que la muestra llegue al historial del mismo UID con fecha de sincronización. Una muestra offline no cambia el estado compartido.
-
-## Probar el prototipo físico
-
-1. Prepara el [Arduino UNO del prototipo](estanque_uno/estanque_uno.ino) y el ESP32 con el firmware activo recibido por un canal autorizado. Conserva conectados el sensor y el circuito de señal del relé y deja desconectados sus terminales de potencia durante la demostración.
-2. Instala la variante `debug` en un teléfono Android, inicia sesión con Internet y abre **Vinculación**. Conéctate al punto de acceso del prototipo y concede el permiso de red local si Android lo solicita.
-3. Regresa a la app, selecciona **Físico** y verifica que la lectura corresponda a las mediciones del UNO. Si pruebas un comando, usa el token del ESP32 únicamente en el diálogo de la app. La comunicación HTTP local de la variante debug se limita al ESP32 en `192.168.4.1`.
-4. El [montaje y los sketches de referencia](hardware/README.md) se incluyen para la entrega académica. El sketch de referencia del ESP32 documenta una integración anterior. Para reproducir la vinculación física de esta versión desde otro equipo se necesita el firmware activo por separado. Su copia local se excluye porque contiene credenciales operativas. Antes de compartir o incorporar ese firmware, su responsable debe rotar esas credenciales y preparar una variante con configuración local y plantilla de ejemplo.
-
-## Estado de la entrega académica
-
-El código Android, los recursos, las pruebas, el Wrapper y las reglas de Firebase forman parte de la entrega. La ejecución coordinada en dos emuladores, la persistencia offline en dispositivo, las pruebas de seguridad en Firebase y la comunicación física desde Android quedan pendientes de verificación manual.
+La versión de referencia es `eb9671a`. Las verificaciones funcionales previas incluyen autenticación, Realtime Database, historial, alertas, llenado, sincronización en API 35 y API 37, persistencia tras cierre, reconexión y vaciado de pendientes. También se comprobaron cuatro casos de control de acceso con el simulador de reglas y el rechazo de una estructura inválida. Para esta preparación se conserva el código Android de esa versión y se compila con sus 34 pruebas unitarias. La compilación no ejecuta las pruebas instrumentadas ni repite las pruebas físicas del hardware.
